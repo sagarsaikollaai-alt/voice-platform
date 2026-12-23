@@ -1,0 +1,7 @@
+livekit-agents[anthropic,elevenlabs,soniox]==1.9.7
+livekit-api==2.1.0
+anthropic==1.17.0
+fastapi==0.168.4
+uvicorn
+python-dotenv
+tzdata

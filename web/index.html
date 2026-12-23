@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent test line</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --ground:#f3f5f1; --panel:#fff; --ink:#17211c; --soft:#5a675f; --line:#d5dcd5; --accent:#0b6b4f; --accent-ink:#fff; --caller:#e4eee8; --stop:#b3372b; --warn:#fbeccb; --warn-ink:#5c4200; }
+@media (prefers-color-scheme: dark) { :root { --ground:#101613; --panel:#18211d; --ink:#e8eee9; --soft:#9daca3; --line:#2d3a33; --accent:#58c79d; --accent-ink:#08241a; --caller:#22342b; --stop:#ef8073; --warn:#3d3110; --warn-ink:#f5dda0; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--ground); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+button, select, input { font:inherit; color:inherit; }
+button { cursor:pointer; }
+:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+main { max-width:1120px; margin:auto; padding:24px 20px 48px; display:grid; grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr); gap:20px; align-items:start; }
+section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:20px; min-width:0; }
+h1 { font-size:22px; line-height:1.25; margin:0; text-wrap:balance; }
+h2 { font-size:16px; margin:24px 0 8px; } h2:first-child { margin-top:0; }
+p { margin:0; } .soft { color:var(--soft); font-size:14px; }
+.top { display:flex; gap:16px; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; } .top > div { flex:1 1 280px; }
+select, input { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:9px 12px; min-width:0; max-width:100%; }
+.bar { display:flex; align-items:center; gap:14px; margin:20px 0; flex-wrap:wrap; }
+.call { background:var(--accent); color:var(--accent-ink); border:0; border-radius:999px; padding:12px 26px; font-weight:600; }
+.call.live { background:var(--stop); color:var(--panel); } .call:disabled { opacity:.55; cursor:default; }
+#state { font-weight:600; } #timer { font-variant-numeric:tabular-nums; color:var(--soft); }
+meter-bar { display:block; width:110px; height:8px; border-radius:4px; background:var(--line); overflow:hidden; }
+meter-bar i { display:block; height:100%; width:0; background:var(--accent); }
+#log { height:min(48vh,440px); overflow:auto; border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:14px 2px; display:flex; flex-direction:column; gap:10px; }
+.turn { max-width:82%; padding:9px 14px; border-radius:12px; border:1px solid var(--line); overflow-wrap:anywhere; }
+.turn.user { align-self:flex-end; background:var(--caller); border-color:transparent; }
+.turn small { display:block; color:var(--soft); font-size:13px; }
+.event { align-self:center; font-size:14px; color:var(--accent); font-weight:600; text-align:center; }
+.event.bad { color:var(--stop); }
+form { display:flex; gap:8px; margin-top:14px; } form input { flex:1; }
+.plain { background:none; border:1px solid var(--line); border-radius:8px; padding:9px 14px; }
+.notice { background:var(--warn); color:var(--warn-ink); border-radius:8px; padding:10px 14px; font-size:14px; margin-top:14px; overflow-wrap:anywhere; }
+ul { list-style:none; margin:0; padding:0; } li { border-top:1px solid var(--line); padding:10px 0; font-size:14px; overflow-wrap:anywhere; } li b { display:block; font-size:15px; }
+[hidden] { display:none !important; }
+@media (max-width:820px) { main { grid-template-columns:minmax(0,1fr); padding:14px 12px 32px; } }
+</style>
+</head>
+<body>
+<main>
+  <section aria-label="Call">
+    <div class="top">
+      <div><h1 id="title">Agent test line</h1><p class="soft" id="about"></p></div>
+      <label><span class="soft">Agent</span><br><select id="agent"></select></label>
+    </div>
+    <p class="notice" id="notice" hidden></p>
+    <div class="bar">
+      <button class="call" id="call" disabled>Start call</button>
+      <span id="state" role="status">Loading</span><span id="timer"></span>
+      <meter-bar id="mic" hidden title="Microphone level"><i></i></meter-bar>
+    </div>
+    <div id="log" aria-live="polite" tabindex="0" aria-label="Transcript"></div>
+    <form id="typed"><input id="text" aria-label="Type instead of speaking" placeholder="Type instead of speaking" autocomplete="off" disabled><button class="plain" disabled>Send</button></form>
+    <p class="soft" id="speed" style="margin-top:12px"></p>
+  </section>
+  <section aria-label="Activity">
+    <h2>Bookings</h2><ul id="bookings"></ul>
+    <h2>Messages for staff</h2><ul id="messages"></ul>
+    <h2>Recent calls</h2><ul id="calls"></ul>
+  </section>
+</main>
+<script src="/vendor/livekit-client.umd.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
+const LK = LivekitClient;
+let agents = [], room = null, startedAt = 0, ticker = 0, latencies = [], answered = false, answerTimer = 0;
+
+async function api(path, options = {}) {
+  const res = await fetch(path, { ...options, headers: { "X-Access-Code": sessionStorage.code || "" } });
+  if (res.status === 401) {
+    const code = prompt("Access code");
+    if (code) { sessionStorage.code = code; return api(path, options); }
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.detail || `The server returned an error (${res.status}).`);
+  return body;
+}
+const notice = text => { $("notice").textContent = text || ""; $("notice").hidden = !text; };
+const agent = () => agents.find(a => a.id === $("agent").value);
+const when = iso => new Date(iso).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+
+function showAgent() {
+  const a = agent(); if (!a) return;
+  $("title").textContent = `Call ${a.name} at ${a.business}`;
+  $("about").textContent = `${a.services.join(", ")}. ${a.note}`;
+  $("log").replaceChildren(el("p", "Press Start call and allow the microphone. Try: “Can I book for tomorrow afternoon?”", "soft"));
+  $("speed").textContent = "";
+  refresh();
+}
+function fill(id, rows, empty, render) {
+  $(id).replaceChildren(...(rows.length ? rows.slice(0, 6).map(r => { const li = el("li"); render(li, r); return li; }) : [el("li", empty, "soft")]));
+}
+async function refresh() {
+  const id = agent().id, data = await api(`/api/agents/${id}/activity`).catch(e => (notice(e.message), null));
+  if (!data || id !== agent().id) return;
+  fill("bookings", data.bookings, "No bookings yet.", (li, b) => li.append(el("b", `${b.service}, ${when(b.starts_at)}`), `${b.customer}, ${b.phone}`));
+  fill("messages", data.messages, "No messages yet.", (li, m) => li.append(el("b", `${m.customer}, ${m.phone}`), m.message));
+  fill("calls", data.calls, "No calls yet.", (li, c) => li.append(el("b", when(c.started_at)), `${Math.round(c.seconds)} seconds, ${c.turns.length} turns, ended by ${c.ended_by}`));
+}
+function add(node) { const log = $("log"); log.append(node); log.scrollTop = log.scrollHeight; }
+function onEvent(ev) {
+  if (ev.type === "turn") {
+    const t = el("div", ev.text, `turn ${ev.role}`), info = [];
+    t.dir = "auto";
+    if (ev.reply_ms) { latencies.push(ev.reply_ms); info.push(`replied in ${(ev.reply_ms / 1000).toFixed(1)} s`); }
+    if (ev.interrupted) info.push("interrupted");
+    if (info.length) t.append(el("small", info.join(", ")));
+    add(t);
+    if (latencies.length) {
+      const s = [...latencies].sort((a, b) => a - b), mid = s[Math.floor(s.length / 2)];
+      $("speed").textContent = `Typical reply: ${(mid / 1000).toFixed(1)} s. Slowest: ${(s.at(-1) / 1000).toFixed(1)} s. Target: about 1 s.`;
+    }
+  } else if (ev.type === "booking") { add(el("p", `Booked: ${ev.service}, ${when(ev.starts_at)}, ${ev.customer}`, "event")); refresh(); }
+  else if (ev.type === "message") { add(el("p", "Message saved for staff", "event")); refresh(); }
+  else if (ev.type === "error") add(el("p", ev.text, "event bad"));
+}
+function agentState(s) {
+  if (!s || s === "initializing") return;
+  if (!answered) { answered = true; clearTimeout(answerTimer); if ($("notice").textContent === NO_ANSWER) notice(""); startedAt = Date.now(); ticker = setInterval(tick, 500); }
+  $("state").textContent = { listening: "Listening", thinking: "Thinking", speaking: "Speaking", idle: "Listening" }[s] || s;
+}
+function tick() {
+  const s = Math.floor((Date.now() - startedAt) / 1000);
+  $("timer").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+function setLive(live) {
+  $("call").classList.toggle("live", live);
+  $("call").textContent = live ? "End call" : "Start call";
+  $("agent").disabled = live;
+  $("mic").hidden = !live;
+  for (const e of $("typed").elements) e.disabled = !live;
+}
+const NO_ANSWER = "The agent hasn't answered. Still trying. Check the black window for errors.";
+async function ringAgain(r, path) {
+  for (let i = 0; i < 10; i++) {
+    await new Promise(done => setTimeout(done, 3000));
+    if (room !== r || answered) return;
+    await api(path, { method: "POST" }).catch(() => {});
+  }
+}
+async function start() {
+  notice(""); $("call").disabled = true; $("state").textContent = "Connecting";
+  latencies = []; answered = false; $("speed").textContent = ""; $("timer").textContent = "";
+  try {
+    const call = await api(`/api/agents/${agent().id}/calls`, { method: "POST" });
+    const r = room = new LK.Room({ audioCaptureDefaults: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    r.on(LK.RoomEvent.TrackSubscribed, t => { if (t.kind === "audio") document.body.append(t.attach()); })
+     .on(LK.RoomEvent.TrackUnsubscribed, t => t.detach().forEach(e => e.remove()))
+     .on(LK.RoomEvent.DataReceived, (data, p, k, topic) => { if (topic === "call") onEvent(JSON.parse(new TextDecoder().decode(data))); })
+     .on(LK.RoomEvent.ParticipantAttributesChanged, (c, p) => { if (c["lk.agent.state"]) agentState(c["lk.agent.state"]); })
+     .on(LK.RoomEvent.Disconnected, () => ended(r));
+    await r.connect(call.url, call.token);
+    $("log").replaceChildren();
+    setLive(true); $("state").textContent = "Ringing";
+    answerTimer = setTimeout(() => notice(NO_ANSWER), 15000);
+    ringAgain(r, `/api/agents/${agent().id}/calls/${call.call_id}/ring`);
+    r.remoteParticipants.forEach(p => agentState(p.attributes["lk.agent.state"]));
+    try { await r.localParticipant.setMicrophoneEnabled(true); }
+    catch { notice("The microphone is blocked. Allow it in the browser, or type below."); }
+    (function level() {
+      if (room !== r) return;
+      $("mic").firstElementChild.style.width = `${Math.min(100, r.localParticipant.audioLevel * 160)}%`;
+      setTimeout(level, 120);
+    })();
+  } catch (e) {
+    notice(e.message); if (room) await room.disconnect(); room = null; setLive(false); $("state").textContent = "Ready";
+  }
+  $("call").disabled = false;
+}
+function ended(r) {
+  if (room !== r) return;
+  room = null; clearInterval(ticker); clearTimeout(answerTimer); setLive(false);
+  $("state").textContent = "Call ended"; setTimeout(refresh, 1500);
+}
+$("call").onclick = () => room ? room.disconnect() : start();
+$("agent").onchange = showAgent;
+$("typed").onsubmit = async e => {
+  e.preventDefault(); const text = $("text").value.trim();
+  if (!text || !room) return;
+  $("text").value = ""; await room.localParticipant.sendText(text, { topic: "lk.chat" });
+};
+(async () => {
+  try {
+    const data = await api("/api/agents"); agents = data.agents;
+    $("agent").replaceChildren(...agents.map(a => { const o = el("option", a.business); o.value = a.id; return o; }));
+    $("agent").value = agents.some(a => a.id === "salon") ? "salon" : agents[0].id;
+    showAgent(); $("state").textContent = "Ready"; $("call").disabled = false;
+    if (data.missing.length) { notice(`Setup isn't finished. Add these to .env and restart: ${data.missing.join(", ")}`); $("call").disabled = true; $("state").textContent = "Not ready"; }
+  } catch (e) { notice(e.message); $("state").textContent = "Not ready"; }
+})();
+</script>
+</body>
+</html>

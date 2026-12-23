@@ -1,0 +1,30 @@
+{
+  "id": "dental-demo",
+  "business": "Bright Smile Dental",
+  "business_type": "dental clinic in Dubai",
+  "agent_name": "Sara",
+  "note": "Demo only, with made-up callers. Don't connect real patients before legal clearance on UAE health data.",
+  "greeting": "Hello, this is a demo of Bright Smile Dental. I'm Sara, an AI assistant. Please don't share real health details. How can I help?",
+  "goodbye": "Thank you for calling Bright Smile Dental. Goodbye!",
+  "language": "en",
+  "voice_id": "EXAVITQu4vr4xnSDxMaL",
+  "other_languages": ["ar", "hi"],
+  "address": "Al Wasl Road, Jumeirah, Dubai",
+  "hours": {
+    "mon": ["09:00", "19:00"], "tue": ["09:00", "19:00"], "wed": ["09:00", "19:00"],
+    "thu": ["09:00", "19:00"], "fri": ["09:00", "12:00"], "sat": ["10:00", "17:00"], "sun": null
+  },
+  "capacity": 2,
+  "services": [
+    { "name": "Check-up", "minutes": 30, "price": "200 dirhams" },
+    { "name": "Cleaning", "minutes": 45, "price": "300 dirhams" },
+    { "name": "Whitening consultation", "minutes": 30, "price": "free" }
+  ],
+  "faqs": [{ "question": "Do you take insurance?", "answer": "Yes, several insurers. Staff will confirm the caller's plan." }],
+  "rules": [
+    "Never diagnose, suggest medicine or give treatment advice.",
+    "For severe swelling, heavy bleeding, or trouble breathing or swallowing, tell the caller to call 998 for an ambulance or go to the nearest emergency department now.",
+    "Don't ask for medical history."
+  ],
+  "keyterms": ["Bright Smile", "Invisalign", "veneers", "root canal"]
+}
