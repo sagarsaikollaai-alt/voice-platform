@@ -40,17 +40,16 @@ use("Clinics");
 (async () => {
   const P = await (await fetch("/api/public")).json();
   if (P.clips.length) { $("voices").hidden = false; $("clips").append(...P.clips.map(c => { const a = el("audio"); a.controls = true; a.preload = "none"; a.src = c.url; a.setAttribute("aria-label", c.name); return el("div", "", el("h3", "", c.name), a); })); }
-  const names = new Intl.DisplayNames(["en"], { type: "region" }), guess = (navigator.language.split("-")[1] || "US").toUpperCase();
-  const list = P.countries.map(c => [c, names.of(c) || c]).sort((a, b) => a[1].localeCompare(b[1]));
-  $("country").append(...list.map(([v, t]) => new Option(t, v))); $("country").value = P.countries.includes(guess) ? guess : "US";
-  const draw = () => {
-    const c = $("country").value, r = P.rates[c] || P.rates.other, india = c === "IN", noMarketing = c === "US";
-    const money = (paise, digits) => new Intl.NumberFormat(india ? "en-IN" : "en-US", { style: "currency", currency: india ? "INR" : "USD", minimumFractionDigits: digits, maximumFractionDigits: digits }).format(india ? paise / 100 : paise / 100 / P.usd_rate);
-    const each = p => money(p, 2), n = { call: +$("calls").value, chat: +$("chats").value, marketing: noMarketing ? 0 : +$("msgs").value };
-    $("msgs").disabled = noMarketing; $("n1").textContent = n.call.toLocaleString(); $("n2").textContent = n.chat.toLocaleString(); $("n3").textContent = noMarketing ? "Not delivered in the US" : n.marketing.toLocaleString();
-    $("total").textContent = money(n.call * r.call + n.chat * r.chat + n.marketing * r.marketing, 0);
-    $("rates").tBodies[0].replaceChildren(...[["AI phone call, per minute", r.call], ["AI WhatsApp chat, up to 30 replies in 24 hours", r.chat], ...(noMarketing ? [] : [["First message or follow-up", r.marketing]])].map(([t, p]) => { const row = el("tr", "", el("td", "", t), el("td", "", each(p))); return row; }));
-    $("note").textContent = (P.rates[c] ? "" : "We don't have exact costs for this country yet, so this is our highest rate. ") + (india ? "GST is extra. " : "Local taxes may apply. ") + "Phone number rental is separate.";
-  };
-  $("calc").oninput = draw; $("calc").onsubmit = e => e.preventDefault(); draw();
 })();
+
+$("ask").onsubmit = async e => {
+  e.preventDefault();
+  const form = e.target, button = form.querySelector("button"), data = Object.fromEntries(new FormData(form));
+  button.disabled = true; $("sent").textContent = "";
+  try {
+    const r = await fetch("/api/enquiry", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...data, agreed: form.agreed.checked }) }), said = await r.json();
+    if (!r.ok) throw new Error(typeof said.detail === "string" ? said.detail : "Check the form and try again.");
+    form.reset(); $("sent").textContent = "Thank you. We'll be in touch soon.";
+  } catch (error) { $("sent").textContent = error instanceof TypeError ? "That didn't send. Check your connection and try again." : error.message; }
+  button.disabled = false;
+};

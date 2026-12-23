@@ -187,3 +187,42 @@ def update(account_id: int, **columns) -> None:
             db.execute(f"UPDATE accounts SET {names} WHERE id = ?", (*columns.values(), account_id))
     except database.sqlite3.IntegrityError:
         raise Problem("That number or page is already connected to another client.") from None
+
+
+# Invitations: clients can't sign up on their own, the owner sends each one a link
+
+INVITE_DAYS = 7
+
+
+def _invite_key(token: str) -> str:
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def invite(business: str, country: str) -> str:
+    business = " ".join(business.split())[:80]
+    if not business:
+        raise Problem("Enter the business name.")
+    if country not in world.COUNTRIES:
+        raise Problem("Choose the client's country.")
+    token = secrets.token_urlsafe(24)
+    waiting = {k: v for k, v in database.option("invites", {}).items() if v["until"] > now()}
+    waiting[_invite_key(token)] = {"business": business, "country": country, "until": now() + INVITE_DAYS * 86400}
+    database.set_option("invites", waiting)
+    return token
+
+
+def invited(token: str) -> dict | None:
+    found = database.option("invites", {}).get(_invite_key(token))
+    return found if found and found["until"] > now() else None
+
+
+def use_invite(token: str) -> None:
+    waiting = database.option("invites", {})
+    waiting.pop(_invite_key(token), None)
+    database.set_option("invites", waiting)
+
+
+def owner_account() -> int | None:
+    with database.connect() as db:
+        row = db.execute("SELECT account_id FROM users WHERE owner = 1 ORDER BY id LIMIT 1").fetchone()
+    return row["account_id"] if row else None

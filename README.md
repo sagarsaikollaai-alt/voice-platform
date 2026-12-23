@@ -8,7 +8,7 @@ for the tasks it does.
 - **WhatsApp**: an instant first message, follow-ups, AI replies that can book, staff replies
 - **Campaigns** by WhatsApp or AI phone call to a chosen list
 - **AI calls**: answers your phone number and calls leads, once a phone line is connected
-- **Public website** with prices worked out for each country, at `/`. The dashboard is at `/app`
+- **Public website** that explains the service and takes enquiries, at `/`. The dashboard is at `/app`
 - **Credits** taken before each task and returned if it fails
 - **Owner page** with clients, prices, your cost and your margin
 
@@ -23,7 +23,19 @@ cp .env.example .env
 .venv/bin/python run.py     # open http://localhost:8000
 ```
 
-**The first account you create owns the platform.** Later accounts are clients.
+**The first account you create owns the platform.** Create yours at `/app#signup`. Clients then
+join with a link from **Owner → Invite a client**; nobody can sign up without one.
+
+## Two addresses
+
+| Address | Who it is for | What it shows |
+|---|---|---|
+| Your website, such as `www.example.com` | People finding out about you | Services, questions and an enquiry form. No prices, sign-up or payments |
+| `PUBLIC_URL`, such as `app.example.com` | Your clients | Sign-in, dashboard and credits |
+
+One server runs both. Enquiries arrive as leads in your own account, marked "Website", and
+follow your own automation. Already have a website? Link its button to `PUBLIC_URL` and don't
+point the first address here.
 Windows on ARM isn't supported by LiveKit's packages yet.
 
 ## Practice mode
@@ -70,6 +82,9 @@ Buy a number from a phone provider that works with LiveKit and make two SIP trun
   }
 }
 ```
+
+A server that is too busy turns calls away, and a turned-away phone call is not tried again.
+Run the platform on a server with capacity to spare, and watch its load as clients join.
 
 ## How the money moves
 

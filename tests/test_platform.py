@@ -23,6 +23,7 @@ def clean(tmp_path, monkeypatch):
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "t.db"))
     for name in ("ANTHROPIC_API_KEY", "PROVIDERS", "PUBLIC_URL", "SIGNUPS", "SECRET_KEY", "SIP_OUTBOUND_TRUNK_ID", "RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"):
         monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("SIGNUPS", "open")
     monkeypatch.setenv("META_APP_SECRET", "app-secret")
     monkeypatch.setenv("META_VERIFY_TOKEN", "verify-me")
     server._tries.clear()
@@ -637,13 +638,52 @@ def test_incoming_calls_reach_the_right_client(owner):
     assert flow.answer("in-3", "+442079460958", "anonymous")[2]["phone"] == ""  # hidden numbers still get answered
 
 
-def test_the_website_shows_the_brand_and_real_prices(owner, monkeypatch):
+def test_the_website_shows_the_brand_and_sells_nothing(owner, monkeypatch):
     monkeypatch.setenv("BRAND", "<Acme> & Co")
     page = TestClient(server.app).get("/").text
-    assert "&lt;Acme&gt; &amp; Co" in page and "{{" not in page
-    facts = TestClient(server.app).get("/api/public").json()
-    assert facts["rates"]["IN"] == {"call": 1000, "chat": 1000, "marketing": 200} and "GB" in facts["rates"]
-    assert facts["rates"]["other"]["chat"] == max(r["chat"] for r in facts["rates"].values())
+    assert "&lt;Acme&gt; &amp; Co" in page and "{{" not in page and "₹" not in page
+    assert set(TestClient(server.app).get("/api/public").json()) == {"countries", "signups", "clips"}
+
+
+def test_an_enquiry_becomes_the_owners_lead(owner):
+    join("two@example.com", "Two Co")
+    visitor = TestClient(server.app)
+    body = {"name": "Dana", "business": "Dana Dental", "phone": "+44 7911 123456", "need": "Missed calls", "agreed": True}
+    assert visitor.post("/api/enquiry", json={**body, "agreed": False}).status_code == 400
+    assert visitor.post("/api/enquiry", json={**body, "phone": "07911 123456"}).status_code == 400
+    assert visitor.post("/api/enquiry", json=body).json() == {"ok": True}
+    [lead] = leads.listing(1)
+    assert (lead["phone"], lead["name"], lead["source"]) == ("+447911123456", "Dana", "Website") and not leads.listing(2)
+    assert lead["details"]["business"] == "Dana Dental"
+    for _ in range(4):
+        visitor.post("/api/enquiry", json=body)
+    assert visitor.post("/api/enquiry", json=body).status_code == 429
+
+
+def test_clients_join_only_by_invitation(monkeypatch, clock):
+    monkeypatch.delenv("SIGNUPS")
+    owner, stranger = join("owner@example.com", "Owner Co"), TestClient(server.app)  # the first account needs no invitation
+    body = {"email": "new@example.com", "password": "long enough", "business": "Dana Dental", "country": "GB"}
+    assert stranger.post("/api/signup", json=body).status_code == 400
+    link = owner.post("/api/owner/invite", json={"business": "Dana Dental", "country": "GB"}).json()["link"]
+    token = link.split("#join=")[1]
+    assert token not in json.dumps(database.option("invites", {}))
+    assert stranger.get(f"/api/invite/{token}").json() == {"business": "Dana Dental", "country": "GB"}
+    clock.t += 8 * 86400
+    assert stranger.post("/api/signup", json={**body, "invite": token}).status_code == 400
+    clock.t -= 8 * 86400
+    assert stranger.post("/api/signup", json={**body, "invite": token}).status_code == 200
+    assert stranger.post("/api/owner/invite", json={"business": "x", "country": "GB"}).status_code == 403
+    assert TestClient(server.app).post("/api/signup", json={**body, "email": "c@example.com", "invite": token}).status_code == 400
+
+
+def test_the_website_and_platform_have_their_own_addresses(owner, monkeypatch):
+    monkeypatch.setenv("PUBLIC_URL", "https://app.example.com")
+    platform = TestClient(server.app, base_url="https://app.example.com", follow_redirects=False)
+    website = TestClient(server.app, base_url="https://www.example.com", follow_redirects=False)
+    assert platform.get("/").headers["location"] == "/app" and platform.get("/app").status_code == 200
+    assert 'href="https://app.example.com/app"' in website.get("/").text
+    assert website.get("/app").headers["location"] == "https://app.example.com/app"
 
 
 # The owner's money

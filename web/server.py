@@ -17,7 +17,7 @@ from urllib.parse import quote, urlsplit
 
 from dotenv import load_dotenv
 from fastapi import Cookie, Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from livekit import api
 from pydantic import BaseModel, Field, ValidationError
@@ -92,6 +92,7 @@ class Credentials(BaseModel):
     business: str = Field(default="", max_length=200)
     country: str = Field(default="IN", max_length=2)
     timezone: str = Field(default="Asia/Kolkata", max_length=60)
+    invite: str = Field(default="", max_length=100)
 
 
 def _start(response: Response, user_id: int) -> dict:
@@ -113,12 +114,27 @@ def _slow_down(key: str, limit: int) -> None:
     _tries[key] = [*recent, time.monotonic()]
 
 
+def signups_open() -> bool:
+    """Clients join by invitation. The first account, the owner's, needs none."""
+    return os.environ.get("SIGNUPS") == "open" or accounts.owner_account() is None
+
+
+@app.get("/api/invite/{token}")
+def see_invite(token: str):
+    found = accounts.invited(token)
+    if not found:
+        raise HTTPException(404, "This invitation has expired or was already used. Ask us for a new one.")
+    return {"business": found["business"], "country": found["country"]}
+
+
 @app.post("/api/signup")
 def signup(body: Credentials, request: Request, response: Response):
-    if os.environ.get("SIGNUPS") == "closed":
-        raise Problem("New sign-ups are closed.")
     _slow_down(f"signup {request.client.host}", 20)  # each sign-up gets free credits
-    return _start(response, accounts.signup(body.email, body.password, body.business, body.country, body.timezone))
+    if not signups_open() and not accounts.invited(body.invite):
+        raise Problem("You need an invitation to join. If yours has expired, ask us for a new one.")
+    started = _start(response, accounts.signup(body.email, body.password, body.business, body.country, body.timezone))
+    accounts.use_invite(body.invite)
+    return started
 
 
 @app.post("/api/login")
@@ -137,33 +153,68 @@ def logout(response: Response, session: str = Cookie(default="")):
 # Public website
 
 
+def _platform_address(request: Request) -> tuple[str, bool]:
+    """The clients' address, and whether this request already came to it."""
+    address = os.environ.get("PUBLIC_URL", "").rstrip("/")
+    return address, bool(address) and urlsplit(address).netloc == request.headers.get("host")
+
+
 @app.get("/")
-def site():
+def site(request: Request):
+    address, on_platform = _platform_address(request)
+    if on_platform:
+        return RedirectResponse("/app", 303)
     brand, contact = escape(os.environ.get("BRAND") or "Brightlume Voice"), os.environ.get("CONTACT_EMAIL", "")
     html = (WEB / "site.html").read_text(encoding="utf-8").replace("{{brand}}", brand)
     html = html.replace("{{languages}}", "".join(f"<li>{name}</li>" for name in sorted(VOICE_LANGUAGES.values())))
+    html = html.replace("{{app}}", escape(f"{address}/app"))
     return HTMLResponse(html.replace("{{contact}}", f'<a href="mailto:{escape(contact)}">{escape(contact)}</a>' if contact else ""))
 
 
 @app.get("/api/public")
 def public_facts():
-    def rates(country):
-        return {task: money.rate_for(task, country)["price"] for task in ("call", "chat", "marketing")}
-
-    known = set(world.WHATSAPP) & set(world.PHONE)
     clips = sorted((WEB / "static" / "voices").glob("*.mp3"))
     return {
-        "countries": sorted(world.COUNTRIES), "usd_rate": world.usd_rate(),
-        "rates": {"other": rates(None), **{c: rates(c) for c in known}},
+        "countries": sorted(world.COUNTRIES), "signups": signups_open(),
         "clips": [{"name": c.stem.lstrip("0123456789 "), "url": f"/static/voices/{quote(c.name)}"} for c in clips],
     }  # fmt: skip
+
+
+class Enquiry(BaseModel):
+    name: str = Field(min_length=1, max_length=80)
+    business: str = Field(min_length=1, max_length=80)
+    phone: str = Field(max_length=40)
+    email: str = Field(default="", max_length=200)
+    need: str = Field(default="", max_length=500)
+    agreed: bool = False
+
+
+@app.post("/api/enquiry")
+def enquiry(body: Enquiry, request: Request):
+    """Someone on the website wants to work with us. They become a lead in the owner's own account."""
+    if not body.agreed:
+        raise Problem("Tick the box so we may contact you.")
+    if not body.phone.strip().startswith(("+", "00")):
+        raise Problem("Start your number with + and your country code, such as +44.")
+    if not leads.clean_phone(body.phone):
+        raise Problem("Check your phone number. It doesn't look complete.")
+    account_id = accounts.owner_account()
+    if not account_id:
+        raise Problem("We can't take enquiries just yet. Please try again later.")
+    _slow_down(f"enquiry {request.client.host}", 5)
+    fields = {"full_name": body.name, "phone_number": body.phone, "business": body.business, "email": body.email, "need": body.need}
+    flow.save_form_lead(account_id, {k: v for k, v in fields.items() if v.strip()}, "Website")
+    return {"ok": True}
 
 
 # Dashboard
 
 
 @app.get("/app")
-def page():
+def page(request: Request):
+    address, on_platform = _platform_address(request)
+    if address and not on_platform and request.url.hostname not in ("localhost", "127.0.0.1"):
+        return RedirectResponse(f"{address}/app", 303)
     return FileResponse(WEB / "app.html")
 
 
@@ -556,6 +607,18 @@ def give_number(body: Number, _: dict = Depends(owner)):
         numbers[phone] = body.account_id
     database.set_option("numbers", numbers)
     return {"phone": phone}
+
+
+class Invitation(BaseModel):
+    business: str = Field(max_length=200)
+    country: str = Field(max_length=2)
+
+
+@app.post("/api/owner/invite")
+def invite_client(body: Invitation, request: Request, _: dict = Depends(owner)):
+    token = accounts.invite(body.business, body.country)
+    address = os.environ.get("PUBLIC_URL", "").rstrip("/") or str(request.base_url).rstrip("/")
+    return {"link": f"{address}/app#join={token}", "days": accounts.INVITE_DAYS}
 
 
 class Gift(BaseModel):

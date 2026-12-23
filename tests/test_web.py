@@ -45,7 +45,7 @@ def test_missing_key_is_named_not_shown(client, monkeypatch):
 def test_everything_but_the_pages_needs_sign_in(client):
     client.cookies.clear()
     assert client.get("/app").status_code == client.get("/call").status_code == 200
-    open_paths = {"/", "/app", "/call", "/api/public", "/api/signup", "/api/login", "/api/logout"}
+    open_paths = {"/", "/app", "/call", "/api/public", "/api/invite/{token}", "/api/enquiry", "/api/signup", "/api/login", "/api/logout"}
     checked = 0
     for route in server.app.routes:
         for method in getattr(route, "methods", None) or ():

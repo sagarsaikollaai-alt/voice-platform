@@ -39,14 +39,18 @@ async function act(button, work, done) {
 }
 const form = (build, submit, done) => { const f = h("form", build); f.onsubmit = e => { e.preventDefault(); act(f.querySelector("button.main"), () => submit(f), done); }; return f; };
 
-async function gate(mode = location.hash === "#signup" ? "up" : "in") {
-  const facts = mode === "up" ? await api("/api/public") : null, zone = Intl.DateTimeFormat().resolvedOptions().timeZone, here = zone.endsWith("Kolkata") || zone.endsWith("Calcutta") ? "IN" : (navigator.language.split("-")[1] || "US").toUpperCase();
-  const country = facts && pick(countries(facts.countries), here);
-  const up = mode === "up", email = h("input", { type: "email", required: true, autocomplete: "email" }), pass = h("input", { type: "password", required: true, minLength: up ? 8 : 0, autocomplete: up ? "new-password" : "current-password" }), biz = h("input", { required: up, maxLength: 80 });
-  root.replaceChildren(h("div.gate", h("h1", up ? "Create your account" : "Sign in"), h("p.soft", up ? "The platform is free. You only pay for the credits you use, and you get some free to start." : "Leads, WhatsApp, AI calls and bookings in one place."),
+let invited = "";  // the last invitation link, shown until the page is reloaded
+async function gate() {
+  const token = location.hash.startsWith("#join=") ? location.hash.slice(6) : "", facts = await api("/api/public");
+  let joining = null, problem = "";
+  if (token) await api(`/api/invite/${encodeURIComponent(token)}`).then(r => joining = r, e => problem = e.message);
+  const mode = joining || location.hash === "#signup" && facts.signups ? "up" : "in", zone = Intl.DateTimeFormat().resolvedOptions().timeZone, here = zone.endsWith("Kolkata") || zone.endsWith("Calcutta") ? "IN" : (navigator.language.split("-")[1] || "US").toUpperCase();
+  const country = pick(countries(facts.countries), joining?.country || here);
+  const up = mode === "up", email = h("input", { type: "email", required: true, autocomplete: "email" }), pass = h("input", { type: "password", required: true, minLength: up ? 8 : 0, autocomplete: up ? "new-password" : "current-password" }), biz = h("input", { required: up, maxLength: 80, value: joining?.business || "" });
+  root.replaceChildren(h("div.gate", h("h1", up ? "Create your account" : "Sign in"), h("p.soft", up ? "Your leads, WhatsApp, AI calls and bookings, in one place." : "Leads, WhatsApp, AI calls and bookings in one place."), problem && h("p", { role: "alert" }, problem),
     h("section", form([up && field("Business name", biz), up && field("Country", country), field("Email", email), field(up ? "Password, at least 8 characters" : "Password", pass), h("button.main", up ? "Create account" : "Sign in")],
-      () => api(up ? "/api/signup" : "/api/login", { email: email.value, password: pass.value, business: biz.value, ...(up && { country: country.value, timezone: zone }) }).then(r => { if (up) location.hash = "home"; return r; }))),
-    h("p", { style: "margin-top:14px" }, up ? "Have an account? " : "New here? ", h("a", { href: "#", onclick: e => { e.preventDefault(); gate(up ? "in" : "up"); } }, up ? "Sign in" : "Create an account"))));
+      () => api(up ? "/api/signup" : "/api/login", { email: email.value, password: pass.value, business: biz.value, ...(up && { country: country.value, timezone: zone, invite: token }) }).then(r => { if (up) location.hash = "home"; return r; }))),
+    !joining && h("p", { style: "margin-top:14px" }, facts.signups ? (up ? "Have an account? " : "New here? ") : "New clients join with the link we send them.", facts.signups && h("a", { href: up ? "#" : "#signup", onclick: e => { e.preventDefault(); location.hash = up ? "" : "signup"; gate(); } }, up ? "Sign in" : "Create an account"))));
 }
 
 const PAGES = { home: ["Home", home], leads: ["Leads", leadsPage], chats: ["Chats", chats], campaigns: ["Campaigns", campaigns], automation: ["Automation", automation], calls: ["Calls and bookings", calls], credits: ["Credits", credits], settings: ["Settings", settings], owner: ["Owner", ownerPage] };
@@ -183,9 +187,12 @@ async function ownerPage(m) {
   const o = await api("/api/owner"); if (current() !== "owner" || !m.isConnected) return;
   const inputs = {}, box = (k, f) => ((inputs[k] ??= {})[f] = h("input", { type: "number", min: 0, step: 0.01, value: o.prices[k][f] / 100, style: "width:100px", "aria-label": `${o.prices[k].label} ${f}` })), trial = h("input", { type: "number", min: 0, value: o.trial / 100 }), usd = h("input", { type: "number", min: 10, step: 0.01, value: o.usd_rate }), paise = i => Math.round(i.value * 100);
   const charged = o.tasks.reduce((n, t) => n + t.charged, 0), cost = o.tasks.reduce((n, t) => n + t.cost, 0);
+  const inviteName = h("input", { required: true, maxLength: 80 }), inviteCountry = pick(countries(S.countries), S.settings.country);
   const num = h("input", { type: "tel", required: true, placeholder: "+1 415 555 0123" }), numClient = pick(o.clients.map(c => [String(c.id), c.business]), String(o.clients[0].id));
   const client = pick(o.clients.map(c => [String(c.id), `${c.business} (${c.email})`]), String(o.clients[0].id)), amount = h("input", { type: "number", min: 1, required: true, value: 500 }), note = h("input", { maxLength: 100, placeholder: "Bank transfer" });
-  m.append(...[h("h1", "Owner"), h("p.soft", "Only you can see this page."),
+  m.append(...[h("h1", "Owner"), h("p.soft", "Only you can see this page."), h("section", h("h2", "Invite a client"), h("p.soft", "They open the link, choose a password and get their own dashboard. Each link works once."),
+      form([h("div.fields", field("Business", inviteName), field("Country", inviteCountry)), h("div", h("button.main", "Create invitation link"))], async () => { const r = await api("/api/owner/invite", { business: inviteName.value, country: inviteCountry.value }); invited = r.link; }, "Invitation link created."),
+      invited && h("div", { style: "margin-top:14px" }, field("Send this link to the client. It works for 7 days.", h("input", { readOnly: true, value: invited, onfocus: e => e.target.select() })))),
     o.voice && o.voice.left < o.voice.limit * 0.15 ? h("section", h("h2", h("span.tag.warn", "Voice credits are low")), h("p", `ElevenLabs has ${o.voice.left.toLocaleString()} of ${o.voice.limit.toLocaleString()} credits left. When they run out, calls stop for every client.`)) : null,
     o.voice_key && !o.voice ? h("section", h("p", "We can't see how many ElevenLabs credits are left. Give the API key the User read permission in ElevenLabs to get a warning here before they run out.")) : null,
     h("section", h("h2", "Your money"), h("div.scroll", h("table", h("tbody", [["Clients paid online", o.money.received], ["GST to hand over", -o.money.gst], ["Payment fees, about", -o.money.fees], ["API costs so far, about", -o.money.spent], [`Keep aside for APIs, to cover ${inr(o.money.unused)} of unused credits`, -o.money.reserve]].map(([t, v]) => h("tr", h("td", t), h("td.num", inr(v).replace("₹-", "-₹")))), h("tr", h("td", h("strong", "Yours, before salaries, servers and tax")), h("td.num", h("strong", inr(o.money.yours).replace("₹-", "-₹"))))))), h("p.soft", { style: "margin-top:10px" }, "Payments reach your bank through Razorpay. Credits you add by hand or give free aren't counted as paid, but their API cost is. Turn on automatic recharge in each API account so it never stops.")),
@@ -213,4 +220,4 @@ setInterval(async () => { // keep chats and home fresh without disturbing someon
   if (changed && side) { S = fresh; if (!side.contains(document.activeElement)) side.replaceChildren(...people(chatLeads())); }
   else if (changed && !busy) { S = fresh; draw(); }
 }, 2500);
-load().then(() => location.hash === "#signup" && (location.hash = "home")).catch(() => gate());
+load().then(() => /^#(signup|join=)/.test(location.hash) && (location.hash = "home")).catch(() => gate());

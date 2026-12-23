@@ -23,17 +23,26 @@ const log = fs.openSync(path.join(tmp, "log"), "w"), server = spawn(python, ["ru
     page.setDefaultTimeout(9000);
     page.on("pageerror", e => problems.push(e.message)); page.on("console", m => m.type() === "error" && !/401/.test(m.text()) && problems.push(m.text())); page.on("dialog", d => d.accept());
     const see = t => page.getByText(t).first().waitFor(), go = async n => { await page.locator("nav a", { hasText: n }).click(); await page.waitForTimeout(300); }, shot = (n, fullPage = true) => page.screenshot({ path: path.join(out, `${n}.png`), fullPage });
-    await page.goto("http://127.0.0.1:8124/"); await page.locator("#country").selectOption("DE"); const german = await page.textContent("#total"); await page.locator("#country").selectOption("IN");
-    assert.match(german, /^\$/); assert.match(await page.textContent("#total"), /^₹/); await page.locator("#country").selectOption("US"); await page.getByRole("tab", { name: "Real estate" }).click(); await see("Budget and move date saved, viewing booked for Thursday"); await page.evaluate(() => scrollTo(0, 0)); await shot("site-top", false); await shot("site");
+    await page.goto("http://127.0.0.1:8124/"); await page.getByRole("tab", { name: "Real estate" }).click(); await see("Budget and move date saved, viewing booked for Thursday"); await page.evaluate(() => scrollTo(0, 0)); await shot("site-top", false); await shot("site");
     for (const width of [390, 720]) { await page.setViewportSize({ width, height: 844 }); await page.waitForTimeout(200); assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, "the website is too wide"); await shot(`site-${width}`); }
-    await page.setViewportSize({ width: 1280, height: 860 }); await page.getByRole("link", { name: "Start free" }).first().click();
+    await page.setViewportSize({ width: 1280, height: 860 }); await page.goto("http://127.0.0.1:8124/app#signup");
     await page.getByLabel("Business name").fill("Glow Salon"); await page.getByLabel("Country").selectOption("IN"); await page.getByLabel("Email").fill("owner@example.com"); await page.getByLabel(/Password/).fill("long enough");
     await page.getByRole("button", { name: "Create account" }).click();
     await see("What's connected");
 
+    // A visitor asks about the service, and an invited client joins. Neither sees the owner's things.
+    const visitor = await (await browser.newContext()).newPage(); visitor.setDefaultTimeout(9000); visitor.on("pageerror", e => problems.push(e.message));
+    await visitor.goto("http://127.0.0.1:8124/#contact"); await visitor.getByLabel("Your name").fill("Dana"); await visitor.getByLabel("Business", { exact: true }).fill("Dana Dental"); await visitor.getByLabel(/Phone or WhatsApp/).fill("07911 123456"); await visitor.getByRole("checkbox").check(); await visitor.getByRole("button", { name: "Send" }).click(); await visitor.getByText(/Start your number with/).waitFor();
+    await visitor.getByLabel(/Phone or WhatsApp/).fill("+44 7911 123456"); await visitor.getByRole("button", { name: "Send" }).click(); await visitor.getByText("Thank you. We'll be in touch soon.").waitFor();
+    await visitor.getByRole("link", { name: "Client sign in" }).first().click(); await visitor.getByText("New clients join with the link we send them.").waitFor(); assert.equal(await visitor.getByLabel("Business name").count(), 0);
+    await go("Leads"); await page.reload(); await see("Dana"); await go("Owner"); await page.getByLabel("Business", { exact: true }).fill("Dana Dental"); await page.getByRole("button", { name: "Create invitation link" }).click();
+    const link = await page.getByLabel(/Send this link/).inputValue(); await shot("invite", false); await visitor.goto("about:blank"); await visitor.goto(link); assert.equal(await visitor.getByLabel("Business name").inputValue(), "Dana Dental"); await visitor.screenshot({ path: path.join(out, "join.png") });
+    await visitor.getByLabel("Email").fill("dana@example.com"); await visitor.getByLabel(/Password/).fill("long enough"); await visitor.getByRole("button", { name: "Create account" }).click(); await visitor.getByText("What's connected").waitFor(); assert.equal(await visitor.locator("nav a", { hasText: "Owner" }).count(), 0); await visitor.context().close();
+    await page.reload(); await go("Leads"); await page.waitForTimeout(100); await go("Home");
+
     // An ad lead is answered, chats, and books.
     await page.getByLabel("Phone").fill("98765 43210"); await page.getByLabel("What they need").fill("Bridal makeup"); await page.getByRole("button", { name: "Send test lead" }).click();
-    await go("Chats"); await page.locator(".msg.out").first().waitFor();
+    await go("Chats"); await page.locator(".people button", { hasText: "Asha" }).click(); await page.waitForFunction(() => document.querySelector(".talk header")?.textContent.includes("Asha")); await page.locator(".msg.out").first().waitFor();
     const customer = async t => { const n = await page.locator(".msg.out").count(); await page.getByLabel("Pretend to be the customer").fill(t); await page.keyboard.press("Enter"); await page.waitForFunction(n => document.querySelectorAll(".msg.out").length > n, n); };
     await customer("What is the price?"); await customer("Yes, please book it"); await see(/Done! Booked/);
     await page.getByLabel("Reply as staff").fill("See you soon, Asha!"); await page.getByRole("button", { name: "Reply", exact: true }).click(); await see("See you soon, Asha!");
