@@ -1,6 +1,5 @@
-"""Agent definitions. One JSON file in agents/ is one agent.
-
-In phase 4 the agent builder will write this same shape to the database.
+"""Agent definitions. A sample is one JSON file in agents/. A client's agent has the
+same shape, is edited on the platform, and lives in the database as acct-<id>.
 """
 
 from __future__ import annotations
@@ -81,6 +80,10 @@ def load_agent(agent_id: str) -> AgentConfig:
     # The id arrives from the browser, so never let it form a path.
     if not re.fullmatch(r"[a-z0-9-]+", agent_id):
         raise KeyError(agent_id)
+    if client := re.fullmatch(r"acct-(\d+)", agent_id):
+        from hub import accounts
+
+        return accounts.agent(int(client[1]))
     path = AGENTS_DIR / f"{agent_id}.json"
     if not path.is_file():
         raise KeyError(agent_id)

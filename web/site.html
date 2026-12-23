@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{brand}}: AI that answers and calls your customers</title>
+<meta name="description" content="An AI assistant that answers your phone, calls new leads, replies on WhatsApp and books appointments, in 32 spoken languages. No monthly fee.">
+<meta property="og:title" content="{{brand}}"><meta property="og:description" content="An AI assistant that answers your phone, calls new leads and replies on WhatsApp, day and night.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23e8452c'/%3E%3Cpath d='M9 13v6M14 8v16M19 11v10M24 14v4' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+@font-face { font-family:Familjen; src:url(/static/familjen-ext.woff2) format("woff2"); font-weight:400 700; font-display:swap; unicode-range:U+100-2FF,U+1E00-1EFF,U+20A0-20C0; }
+@font-face { font-family:Familjen; src:url(/static/familjen.woff2) format("woff2"); font-weight:400 700; font-display:swap; unicode-range:U+0-FF,U+2000-206F,U+20AC; }
+:root { color-scheme:light; --ink:#1d1420; --soft:#5f5363; --paper:#fff; --line:#e3dbe2; --red:#e8452c; --press:#b92d17; --sky:#cfe9f5; --peach:#ffd9c2; --night:#251a3a; }
+* { box-sizing:border-box; min-width:0; }
+html { scroll-behavior:smooth; scroll-padding-top:80px; }
+body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.55 Familjen, system-ui, sans-serif; overflow-x:clip; }
+.wrap { max-width:1240px; margin:auto; padding-inline:max(20px,4vw); }
+header { position:sticky; top:0; z-index:5; background:#fff; border-bottom:1px solid var(--line); }
+header .wrap { display:flex; align-items:center; gap:26px; min-height:68px; }
+.brand { font-weight:700; font-size:20px; color:var(--ink); text-decoration:none; margin-right:auto; display:flex; gap:10px; align-items:center; } .brand svg { width:30px; flex:none; }
+header a:not(.brand,.go) { color:var(--ink); text-decoration:none; padding:12px 0; } header a:hover { text-decoration:underline; }
+.go { display:inline-flex; align-items:center; min-height:48px; padding:0 22px; background:var(--press); color:#fff; font-weight:600; border-radius:10px; text-decoration:none; } .go:hover { background:#98220f; }
+.quiet { display:inline-flex; align-items:center; min-height:48px; color:var(--ink); font-weight:600; text-underline-offset:4px; }
+:focus-visible { outline:3px solid #2f6fe0; outline-offset:3px; }
+h1, h2, h3 { line-height:1.08; text-wrap:balance; margin:0; letter-spacing:-.015em; } h1 { font-size:clamp(38px,6vw,68px); font-weight:600; max-width:15ch; } h2 { font-size:clamp(30px,4vw,46px); font-weight:600; max-width:20ch; } h3 { font-size:21px; font-weight:600; line-height:1.25; }
+p { margin:0; max-width:62ch; } .lead { font-size:clamp(18px,2vw,21px); color:var(--soft); }
+.hero { display:grid; grid-template-columns:minmax(0,1.25fr) minmax(0,1fr); gap:24px 56px; align-items:end; padding-block:clamp(34px,5vw,64px) clamp(26px,3vw,40px); } .actions { display:flex; flex-wrap:wrap; gap:10px 24px; margin-top:20px; }
+.world { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); height:clamp(300px,42vh,440px); }
+.city { position:relative; overflow:hidden; padding:18px 16px; color:#fff; } .city.day { color:var(--ink); } .city svg { position:absolute; inset:auto 0 0; width:100%; height:58%; } .city b { position:relative; display:block; font-size:clamp(20px,2.1vw,30px); font-weight:600; line-height:1.1; font-variant-numeric:tabular-nums; } .city span { position:relative; font-size:15px; } .orb { position:absolute; width:38px; aspect-ratio:1; border-radius:50%; right:16%; }
+.bubble { position:absolute !important; left:12px; right:12px; bottom:16px; background:#fff; color:var(--ink); border-radius:12px; padding:9px 12px; line-height:1.35; }
+.band { padding-block:clamp(56px,7vw,104px); } .band > .wrap > .lead { margin-top:14px; }
+.steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:0; margin-top:44px; padding:0; list-style:none; } .steps li { border-top:3px solid var(--red); padding:18px 26px 0 0; } .steps time { display:block; font-weight:700; color:var(--press); margin-bottom:6px; } .steps p { margin-top:8px; color:var(--soft); }
+.sky { background:var(--sky); } .peach { background:var(--peach); } .dark { background:var(--night); color:#fff; } .dark .lead { color:#d3c9e2; } .sky .lead, .peach .lead { color:#40343f; }
+.uses { display:grid; grid-template-columns:270px minmax(0,1fr); gap:20px 48px; margin-top:40px; align-items:start; } .tabs { display:grid; gap:4px; } .tabs button { font:inherit; font-weight:600; text-align:left; min-height:48px; padding:10px 16px; border:0; border-radius:10px; background:none; color:inherit; cursor:pointer; } .tabs button[aria-selected=true] { background:var(--ink); color:#fff; }
+.phone { background:#fff; border-radius:18px; padding:clamp(18px,3vw,34px); display:grid; gap:10px; min-height:430px; align-content:start; } .say { max-width:78%; padding:11px 16px; border-radius:14px; background:#f3eef2; } .say.ai { justify-self:end; background:var(--night); color:#fff; } .result { margin-top:10px; padding-top:16px; border-top:1px solid var(--line); font-weight:600; } .fine { font-size:15px; color:var(--soft); }
+.langs { display:flex; flex-wrap:wrap; gap:6px 26px; padding:0; margin:34px 0 0; list-style:none; font-size:clamp(20px,2.6vw,32px); font-weight:500; line-height:1.3; }
+.clips { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:26px; margin-top:34px; } audio { width:100%; margin-top:8px; }
+.price { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.1fr); gap:34px 64px; margin-top:40px; align-items:start; } label { display:block; font-weight:600; margin-bottom:20px; } select { display:block; width:100%; min-height:48px; margin-top:6px; font:inherit; color:inherit; background:#fff; border:1px solid #a3969f; border-radius:10px; padding:0 12px; } label output { float:right; font-variant-numeric:tabular-nums; } input[type=range] { display:block; width:100%; height:36px; accent-color:var(--press); }
+.sum { background:#fff; border-radius:18px; padding:clamp(20px,3vw,34px); } .sum strong { display:block; font-size:clamp(44px,6vw,72px); line-height:1.05; font-weight:600; letter-spacing:-.02em; font-variant-numeric:tabular-nums; } table { width:100%; border-collapse:collapse; margin-top:18px; } td { padding:11px 0; border-top:1px solid var(--line); } td:last-child { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; font-weight:600; padding-left:14px; }
+.rules { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:34px 48px; margin-top:40px; } .rules p { margin-top:6px; color:#d3c9e2; }
+.ask { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:30px 60px; } details { border-top:1px solid var(--line); } details:last-child { border-bottom:1px solid var(--line); } summary { cursor:pointer; font-weight:600; font-size:19px; padding:17px 0; } details p { padding:0 0 20px; color:var(--soft); }
+.end { background:var(--red); color:#fff; } .end .go { background:#fff; color:var(--ink); margin-top:26px; } .end h2 { max-width:18ch; } footer { background:var(--night); color:#d3c9e2; padding-block:34px; } footer .wrap { display:flex; flex-wrap:wrap; gap:12px 28px; } footer a { color:#fff; } footer span { margin-right:auto; }
+@media (max-width:900px) { header .hide { display:none; } .hero, .uses, .price, .ask { grid-template-columns:minmax(0,1fr); } .steps, .rules { grid-template-columns:repeat(2,minmax(0,1fr)); gap:30px 0; } .rules { gap:30px 34px; } .world { grid-template-columns:repeat(3,minmax(0,1fr)); height:auto; grid-auto-rows:220px; } .tabs { display:flex; overflow-x:auto; } .tabs button { flex:none; } }
+@media (max-width:560px) { header .wrap { gap:14px; } header .brand { font-size:17px; gap:8px; } header a { white-space:nowrap; font-size:16px; } header .go { padding:0 12px; } .steps, .rules { grid-template-columns:minmax(0,1fr); } .world { grid-template-columns:repeat(2,minmax(0,1fr)); grid-auto-rows:190px; } .say { max-width:90%; } }
+@media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="/"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#e8452c"/><path d="M9 13v6M14 8v16M19 11v10M24 14v4" stroke="#fff" stroke-width="3" stroke-linecap="round"/></svg>{{brand}}</a>
+<a class="hide" href="#how">How it works</a><a class="hide" href="#uses">Uses</a><a class="hide" href="#pricing">Pricing</a><a class="hide" href="#questions">Questions</a><a href="/app">Sign in</a><a class="go" href="/app#signup">Start free</a></div></header>
+<main>
+<div class="wrap hero"><h1>It's always opening hours somewhere. Now it is for you.</h1><div><p class="lead">An AI assistant answers your phone, calls new leads and replies on WhatsApp. It books appointments too, day and night.</p><div class="actions"><a class="go" href="/app#signup">Start free</a><a class="quiet" href="#pricing">See prices for your country</a></div></div></div>
+<div class="world" id="world" aria-label="The time right now in six cities"></div>
+
+<section class="band" id="how"><div class="wrap"><h2>From ad click to booked appointment</h2><p class="lead">A lead is most interested right after they ask. Here's what happens when someone fills in your ad form.</p>
+<ol class="steps"><li><time>Straight away</time><h3>The lead arrives</h3><p>From Meta or Google ads, WhatsApp, a phone call, or your own Excel list.</p></li><li><time>In seconds</time><h3>They get a WhatsApp message</h3><p>In your business's name. The AI answers their questions and offers times.</p></li><li><time>Within a minute</time><h3>Your AI calls them</h3><p>If you switch calls on. It only rings during calling hours where they live.</p></li><li><time>Over the next days</time><h3>It follows up, politely</h3><p>Until they reply or book. If they say stop, it stops everywhere.</p></li></ol></div></section>
+
+<section class="band peach" id="uses"><div class="wrap"><h2>It learns your business, then talks like staff</h2><p class="lead">Give it your services, prices, hours and rules. It uses only those facts, and asks your team when it doesn't know.</p><div class="uses"><div class="tabs" role="tablist" aria-label="Kinds of business" id="tabs"></div><div class="phone" role="tabpanel" id="talk"></div></div></div></section>
+
+<section class="band" id="voices" hidden><div class="wrap"><h2>Hear it before you hire it</h2><p class="lead">These clips were made with the same AI voices that take your calls.</p><div class="clips" id="clips"></div></div></section>
+
+<section class="band sky"><div class="wrap"><h2>Speaks 32 languages, and changes mid-call</h2><p class="lead">Pick the ones your customers use. WhatsApp chats work in more, including Telugu, Urdu, Marathi, Kannada, Malayalam and Bengali.</p><ul class="langs" id="langs">{{languages}}</ul></div></section>
+
+<section class="band" id="pricing" style="background:#f6f1f5"><div class="wrap"><h2>Pay for the work it does. Nothing monthly.</h2><p class="lead">Buy credits when you need them. Unanswered calls are free, and failed messages are refunded.</p>
+<div class="price"><form id="calc"><label>Where are your customers?<select id="country"></select></label><label>Answered call minutes a month <output id="n1"></output><input type="range" id="calls" min="0" max="3000" step="50" value="300"></label><label>WhatsApp chats a month <output id="n2"></output><input type="range" id="chats" min="0" max="2000" step="20" value="200"></label><label>First messages and follow-ups a month <output id="n3"></output><input type="range" id="msgs" min="0" max="5000" step="50" value="400"></label></form>
+<div class="sum"><span>About</span><strong id="total" aria-live="polite"></strong><span>a month</span><table id="rates"><tbody></tbody></table><p class="fine" id="note" style="margin-top:16px"></p></div></div></div></section>
+
+<section class="band dark"><div class="wrap"><h2>Built so people don't mind the call</h2><div class="rules"><div><h3>It says it's an AI</h3><p>Every call opens by saying so, and that the call is transcribed.</p></div><div><h3>It calls at decent hours</h3><p>Your calling hours are applied in the other person's time zone, not yours.</p></div><div><h3>Stop means stop</h3><p>One word on WhatsApp, or a request on a call, ends every message and call.</p></div><div><h3>You confirm consent</h3><p>Lists can't be uploaded or contacted until you confirm people agreed.</p></div><div><h3>People can take over</h3><p>Staff can read every chat, reply themselves and switch the AI off.</p></div><div><h3>Your leads stay yours</h3><p>Each business sees only its own data. Delete a lead and their chat goes too.</p></div></div></div></section>
+
+<section class="band" id="questions"><div class="wrap ask"><h2>Questions people ask first</h2><div>
+<details open><summary>Can I try it without connecting anything?</summary><p>Yes. Create an account and send yourself a test lead. In practice mode you see the messages and play the customer, and nothing is really sent.</p></details>
+<details><summary>Do I need a new phone number?</summary><p>The AI answers calls on a number connected to your account. You can also forward your current number to it when you're busy or closed.</p></details>
+<details><summary>Which countries does it work in?</summary><p>You can sign up from anywhere. Phone numbers, message prices and calling rules differ by country, and some countries need local paperwork before a number can make calls. Meta doesn't deliver marketing messages to US numbers, so AI calls are the way to reach leads there.</p></details>
+<details><summary>Is it legal to call people with an AI?</summary><p>Usually only with their consent. In the US, AI voices count as artificial voices under telephone rules, and other countries have rules of their own. You're responsible for having permission, so check your local rules before a campaign.</p></details>
+<details><summary>What if it gets something wrong?</summary><p>It answers from the facts you give it and hands over to your team when it isn't sure. It can still make mistakes, so read the transcripts, especially in the first weeks.</p></details></div></div></section>
+
+<section class="band end"><div class="wrap"><h2>Your next customer may be calling at 3 am</h2><a class="go" href="/app#signup">Start free</a></div></section>
+</main>
+<footer><div class="wrap"><span>{{brand}}</span><a href="#pricing">Pricing</a><a href="/app">Sign in</a>{{contact}}</div></footer>
+<script src="/static/site.js"></script>
+</body>
+</html>

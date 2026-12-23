@@ -1,4 +1,4 @@
-"""Starts the test page and the call worker together. Ctrl+C stops both."""
+"""Starts the platform and the call worker together. Ctrl+C stops both."""
 
 import argparse
 import os
@@ -10,24 +10,29 @@ from dotenv import load_dotenv
 
 load_dotenv()
 from engine.providers import missing_settings  # noqa: E402
+from hub import db  # noqa: E402
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--host", default="127.0.0.1")
 parser.add_argument("--port", default="8000")
 args = parser.parse_args()
 
-if args.host not in ("127.0.0.1", "localhost") and not os.environ.get("ACCESS_CODE"):
-    sys.exit("Set ACCESS_CODE in .env before opening the page to other computers.")
+if args.host not in ("127.0.0.1", "localhost"):
+    if not os.environ.get("PUBLIC_URL", "").startswith("https://"):
+        sys.exit("Set PUBLIC_URL in .env to your https:// address before opening the platform to others.")
+    with db.connect() as database:
+        if not database.execute("SELECT 1 FROM users").fetchone():
+            sys.exit("Run it on this computer first and sign up. The first account owns the platform.")
 
 commands = [[sys.executable, "-m", "uvicorn", "web.server:app", "--host", args.host, "--port", args.port]]
 if missing := missing_settings():
-    print("Calls are off until you add these to .env:", ", ".join(missing))
+    print("Voice calls are off until you add these to .env:", ", ".join(missing))
 else:
     commands.append([sys.executable, "-m", "engine.worker", "start"])
 
 # A laptop is often busy with other things; don't refuse a test call over it.
 os.environ.setdefault("MAX_LOAD", "0.99")
-print(f"Test page: http://localhost:{args.port}")
+print(f"Platform: http://localhost:{args.port}")
 processes = [subprocess.Popen(c) for c in commands]
 try:
     while all(p.poll() is None for p in processes):

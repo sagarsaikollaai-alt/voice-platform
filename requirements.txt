@@ -5,3 +5,7 @@ fastapi==0.168.4
 uvicorn
 python-dotenv
 tzdata
+cryptography>=46
+openpyxl==3.1.5
+phonenumbers>=9
+httpx

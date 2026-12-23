@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard</title>
+<link rel="icon" href="data:,">
+<style>
+:root { --ground:#f3f5f1; --panel:#fff; --ink:#17211c; --soft:#5a675f; --line:#d5dcd5; --accent:#0b6b4f; --accent-ink:#fff; --tint:#e4eee8; --stop:#a93226; --warn:#fbeccb; --warn-ink:#5c4200; }
+@media (prefers-color-scheme: dark) { :root { --ground:#101613; --panel:#18211d; --ink:#e8eee9; --soft:#9daca3; --line:#2d3a33; --accent:#58c79d; --accent-ink:#08241a; --tint:#22342b; --stop:#ef8073; --warn:#3d3110; --warn-ink:#f5dda0; color-scheme:dark; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--ground); color:var(--ink); font:16px/1.5 system-ui, sans-serif; }
+button, select, input, textarea { font:inherit; color:inherit; }
+button { cursor:pointer; background:none; border:1px solid var(--line); border-radius:8px; padding:8px 14px; }
+button.main { background:var(--accent); color:var(--accent-ink); border-color:transparent; font-weight:600; }
+button.danger { color:var(--stop); } button:disabled { opacity:.55; cursor:default; }
+input, select, textarea { background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:8px 11px; width:100%; min-width:0; }
+input[type=checkbox] { width:18px; height:18px; flex:none; margin:3px 0 0; accent-color:var(--accent); }
+textarea { min-height:84px; resize:vertical; }
+:focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+a { color:var(--accent); }
+[hidden] { display:none !important; }
+.app { display:grid; grid-template-columns:210px minmax(0,1fr); min-height:100vh; }
+nav { border-right:1px solid var(--line); padding:20px 12px; background:var(--panel); display:flex; flex-direction:column; gap:2px; }
+nav b { padding:0 12px 14px; overflow-wrap:anywhere; }
+nav a { color:var(--ink); text-decoration:none; padding:8px 12px; border-radius:8px; display:flex; justify-content:space-between; gap:8px; }
+nav a[aria-current] { background:var(--tint); font-weight:600; }
+nav .end a { padding:0; display:inline; color:var(--accent); } nav .end { margin-top:auto; padding:14px 12px 0; font-size:14px; color:var(--soft); overflow-wrap:anywhere; }
+main { padding:26px 28px 60px; max-width:1180px; width:100%; min-width:0; }
+h1 { font-size:24px; line-height:1.25; margin:0 0 4px; } h2 { font-size:17px; margin:0 0 10px; } h3 { font-size:15px; margin:18px 0 6px; }
+p { margin:0 0 10px; } .soft { color:var(--soft); font-size:14px; }
+section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:18px 20px; margin-top:18px; min-width:0; }
+.two { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:0 18px; align-items:start; }
+.stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(130px,1fr)); gap:14px 24px; } .stats strong { display:block; font-size:26px; line-height:1.2; font-variant-numeric:tabular-nums; } .stats span { color:var(--soft); font-size:14px; }
+form, .stack { display:grid; gap:12px; } .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; } .fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+label { display:grid; gap:4px; font-size:14px; font-weight:600; align-content:start; } label input, label select, label textarea { font-weight:400; font-size:16px; } label.check { display:flex; gap:10px; font-weight:400; font-size:15px; }
+.scroll { overflow-x:auto; } table { border-collapse:collapse; width:100%; font-size:15px; } th { text-align:left; color:var(--soft); font-size:13px; font-weight:600; } th, td { padding:9px 12px 9px 0; border-bottom:1px solid var(--line); vertical-align:top; } td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.tag { font-size:13px; border-radius:6px; padding:2px 8px; background:var(--tint); display:inline-block; } h2 .tag, nav .tag, .row .tag { white-space:nowrap; } .tag.warn { background:var(--warn); color:var(--warn-ink); } .tag.off { background:none; border:1px solid var(--line); color:var(--soft); }
+.chat { display:grid; grid-template-columns:270px minmax(0,1fr); padding:0; overflow:hidden; height:min(74vh,680px); }
+.people { border-right:1px solid var(--line); overflow:auto; } .people button { display:block; width:100%; text-align:left; border:0; border-bottom:1px solid var(--line); border-radius:0; padding:11px 14px; } .people button[aria-current] { background:var(--tint); } .people small { display:block; color:var(--soft); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.talk { display:flex; flex-direction:column; min-width:0; min-height:0; } .talk header { padding:12px 16px; border-bottom:1px solid var(--line); } .log { flex:1; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:9px; } .talk footer { border-top:1px solid var(--line); padding:12px 16px; } .talk footer form { grid-template-columns:minmax(0,1fr) auto; margin-top:6px; }
+.msg { max-width:78%; padding:8px 13px; border-radius:12px; border:1px solid var(--line); white-space:pre-wrap; overflow-wrap:anywhere; } .msg.out { align-self:flex-end; background:var(--tint); border-color:transparent; } .msg small { display:block; color:var(--soft); font-size:12.5px; }
+#toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); background:var(--ink); color:var(--ground); border-radius:8px; padding:11px 18px; max-width:min(560px,92vw); z-index:5; }
+.gate { max-width:400px; margin:9vh auto; padding:0 16px; }
+@media (max-width:820px) { .app { display:block; } nav { flex-direction:row; overflow-x:auto; padding:10px; border-right:0; border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; } nav b, nav .end { display:none; } nav a { white-space:nowrap; } main { padding:18px 14px 50px; } .two { grid-template-columns:minmax(0,1fr); } .chat { grid-template-columns:minmax(0,1fr); height:auto; } .people { max-height:210px; border-right:0; border-bottom:1px solid var(--line); } .log { height:46vh; flex:none; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<div id="toast" role="status" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

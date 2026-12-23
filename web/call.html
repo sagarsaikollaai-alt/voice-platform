@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Agent test line</title>
+<title>Test call</title>
 <link rel="icon" href="data:,">
 <style>
 :root { --ground:#f3f5f1; --panel:#fff; --ink:#17211c; --soft:#5a675f; --line:#d5dcd5; --accent:#0b6b4f; --accent-ink:#fff; --caller:#e4eee8; --stop:#b3372b; --warn:#fbeccb; --warn-ink:#5c4200; }
@@ -41,6 +41,7 @@ ul { list-style:none; margin:0; padding:0; } li { border-top:1px solid var(--lin
 </style>
 </head>
 <body>
+<p style="max-width:1120px;margin:auto;padding:16px 20px 0"><a href="/app" style="color:var(--accent)">Back to dashboard</a></p>
 <main>
   <section aria-label="Call">
     <div class="top">
@@ -71,11 +72,8 @@ const LK = LivekitClient;
 let agents = [], room = null, startedAt = 0, ticker = 0, latencies = [], answered = false, answerTimer = 0;
 
 async function api(path, options = {}) {
-  const res = await fetch(path, { ...options, headers: { "X-Access-Code": sessionStorage.code || "" } });
-  if (res.status === 401) {
-    const code = prompt("Access code");
-    if (code) { sessionStorage.code = code; return api(path, options); }
-  }
+  const res = await fetch(path, options);
+  if (res.status === 401) { location.href = "/app"; throw new Error("Sign in first."); }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.detail || `The server returned an error (${res.status}).`);
   return body;
@@ -188,7 +186,7 @@ $("typed").onsubmit = async e => {
   try {
     const data = await api("/api/agents"); agents = data.agents;
     $("agent").replaceChildren(...agents.map(a => { const o = el("option", a.business); o.value = a.id; return o; }));
-    $("agent").value = agents.some(a => a.id === "salon") ? "salon" : agents[0].id;
+    $("agent").value = new URLSearchParams(location.search).get("agent") || agents[0].id;
     showAgent(); $("state").textContent = "Ready"; $("call").disabled = false;
     if (data.missing.length) { notice(`Setup isn't finished. Add these to .env and restart: ${data.missing.join(", ")}`); $("call").disabled = true; $("state").textContent = "Not ready"; }
   } catch (e) { notice(e.message); $("state").textContent = "Not ready"; }

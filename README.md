@@ -1,57 +1,133 @@
-# Voice platform, phase 1
+# Voice platform
 
-AI receptionists you can call from a browser. They answer questions, check real
-availability, book appointments and take messages.
+One place for a business to collect leads, message them on WhatsApp, follow up, and
+answer or call them with an AI that sounds human. Clients use it free and buy credits
+for the tasks it does.
+
+- **Leads** from Meta lead ads, Google Ads lead forms, WhatsApp, and Excel or CSV files
+- **WhatsApp**: an instant first message, follow-ups, AI replies that can book, staff replies
+- **Campaigns** by WhatsApp or AI phone call to a chosen list
+- **AI calls**: answers your phone number and calls leads, once a phone line is connected
+- **Public website** with prices worked out for each country, at `/`. The dashboard is at `/app`
+- **Credits** taken before each task and returned if it fails
+- **Owner page** with clients, prices, your cost and your margin
 
 ## Run it
 
-You need Python 3.11 or newer, and accounts with LiveKit, Anthropic and ElevenLabs.
+On Windows, double-click `start-windows.bat`. On Mac or Linux, with Python 3.11 or newer:
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-cp .env.example .env        # then fill in your keys
+cp .env.example .env
 .venv/bin/python run.py     # open http://localhost:8000
 ```
 
-On Windows, double-click `start-windows.bat` instead. It does all of this for you.
+**The first account you create owns the platform.** Later accounts are clients.
 Windows on ARM isn't supported by LiveKit's packages yet.
 
-LiveKit Cloud is the easiest start: copy the URL, key and secret from your project
-settings. The rest of the system also works with a self-hosted LiveKit server.
+## Practice mode
 
-## Change or add an agent
+Anything without its keys runs in practice mode. WhatsApp messages appear in Chats but
+aren't sent, and you can write back as the customer. Replies are fixed text until
+`ANTHROPIC_API_KEY` is set. Practice tasks use trial credits so you can see the charges.
 
-Copy a file in `agents/`, change the `id` to match the file name, and edit the rest.
-Pick a `voice_id` from your ElevenLabs voice library. Refresh the page to see it.
+## Connect the real services
+
+| For | You need | Where it goes |
+|---|---|---|
+| AI replies | Anthropic key | `.env` |
+| Voice calls | LiveKit, Anthropic and ElevenLabs keys | `.env` |
+| WhatsApp | Meta app and a WhatsApp Business number | App secret in `.env`, each client's number in Settings |
+| Meta lead ads | The same Meta app, and a page token | Settings |
+| Google leads | Lead form webhook | Copy the address and key from Settings |
+| Payments | Razorpay account | `.env` |
+| Calls to phones | A phone provider connected to LiveKit as an outbound SIP trunk | `.env` |
+
+Meta, Google and Razorpay send notices to your platform, so it must be hosted at a public
+`https://` address, set as `PUBLIC_URL`. Sending from your own computer works without that;
+receiving doesn't. In the Meta app, subscribe `PUBLIC_URL/hooks/meta` to `messages` on
+WhatsApp and `leadgen` on Page. Connecting other companies' accounts also needs Meta's
+business verification and app review.
+
+**Who pays Meta:** message fees go to the card on the WhatsApp account that sends. If a
+client connects their own account, Meta bills them directly, so lower your message price.
+You pay only when the account is yours.
+
+## Phone calls
+
+Buy a number from a phone provider that works with LiveKit and make two SIP trunks:
+
+- **Calling out:** put the outbound trunk's ID in `.env` as `SIP_OUTBOUND_TRUNK_ID`.
+- **Answering:** make an inbound trunk for the number, then this dispatch rule in LiveKit.
+  Give the number to a client on the Owner page.
+
+```json
+{
+  "dispatch_rule": {
+    "rule": { "dispatchRuleIndividual": { "roomPrefix": "in-" } },
+    "roomConfig": { "agents": [{ "agentName": "receptionist", "metadata": "{\"inbound\": true}" }] }
+  }
+}
+```
+
+## How the money moves
+
+1. A client buys credits with Razorpay, which pays your bank account, usually after a few days.
+2. Their tasks use **your** Anthropic, ElevenLabs and LiveKit accounts. Clients never see the keys.
+3. Those accounts recharge from your company card. Turn on automatic recharge in each one and
+   set a monthly limit you can afford. The platform can't move money from your bank to them.
+4. The Owner page shows what clients paid, how much to keep for the APIs, and what is yours.
+
+Because APIs charge you before Razorpay pays out, keep some money in the account at the start.
+Clients can't spend more than they bought, so usage never runs ahead of their payments.
+
+## Selling in other countries
+
+`hub/world.py` holds what Meta and phone companies charge in each country. The prices on the
+Owner page are for India. Elsewhere, clients also pay twice the extra cost, so a dear country
+never loses money. Countries without a listed rate use the highest one. The message rates come
+from published copies of Meta's October 2026 rates and the phone rates are rough, so check both
+before launching in a country. Clients outside India see and pay US dollars, without GST; ask
+your accountant how to invoice exports. Turn on international payments in Razorpay first.
+
+`BRAND` in `.env` sets the name on the website. `python make_voices.py` records voice clips for
+it with your ElevenLabs account; the clips section stays hidden until then.
 
 ## How it fits together
 
-| File | Job |
+| Path | Job |
 |---|---|
-| `agents/*.json` | One business each: hours, services, prices, rules, voice |
-| `engine/receptionist.py` | What the agent knows, how it talks, what it can do |
-| `engine/providers.py` | Speech to text, Claude, voice. Swap providers here |
-| `engine/worker.py` | Joins calls, handles silence and time limits, saves the log |
-| `engine/store.py` | Bookings, messages and call logs (SQLite, in `data/`) |
-| `web/` | Test page and its small server |
+| `hub/flow.py` | Task queue: charge, run, retry, follow up |
+| `hub/money.py` | Credits, prices, call charges |
+| `hub/world.py` | Country costs, currency, and calling hours by time zone |
+| `hub/brain.py` | AI WhatsApp replies |
+| `hub/channels.py` | WhatsApp, Meta and Razorpay |
+| `hub/leads.py`, `hub/accounts.py` | Lead files and records; sign-in and client settings |
+| `engine/` | Voice calls: what the AI knows and does, voices, call log |
+| `web/` | Dashboard, test call page and server |
+| `agents/*.json` | Sample businesses, which only the owner sees |
+
+Everything is saved in `data/`. Back it up, including `data/secret.key`, which protects
+the saved access tokens.
 
 ## Test it
 
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/python -m pytest
+node tests/e2e_platform.cjs
 ```
 
-With `ANTHROPIC_API_KEY` set, this also holds five short text conversations with
-Claude, which costs a little. `tests/e2e_call.cjs` runs a whole browser call with
-stand-ins for the paid services.
+`tests/e2e_call.cjs` runs whole voice calls with stand-ins for the paid services. With
+`ANTHROPIC_API_KEY` set, pytest also holds five short conversations with Claude.
 
 ## Before real customers use it
 
-- Audio goes to LiveKit and ElevenLabs, and text goes to Anthropic. The database keeps
-  names, phone numbers and transcripts until you delete them. Don't connect a real clinic
-  before legal clearance on UAE health data.
-- The page has one shared `ACCESS_CODE`, not logins. Client accounts come in phase 3.
-- Browsers allow the microphone only on `localhost` or over HTTPS.
-- Not in this phase: phone numbers, transfer to staff, changing or cancelling bookings.
+- Contact only people who agreed. In India, business calls also need the right number
+  series and registration with your phone provider. Check the rules where you operate.
+- It keeps names, phone numbers and transcripts until you delete them. Deleting a lead
+  removes their chat, but not bookings, staff messages or call logs.
+- Run one copy at a time. SQLite suits a first version; move to Postgres before many clients.
+- Not built yet: password reset, several staff per client, buying ads, GST invoices,
+  transferring a call to a person, privacy and terms pages.

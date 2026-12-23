@@ -11,9 +11,9 @@ if not exist ".venv\Scripts\python.exe" (
   echo "Add python.exe to PATH", then double-click this file again.
   goto stop
 )
-if not exist ".venv\installed.txt" (
+fc /b requirements.txt ".venv\installed.txt" >nul 2>nul || (
   ".venv\Scripts\python.exe" -m pip install -r requirements.txt || goto failed
-  echo done> ".venv\installed.txt"
+  copy /y requirements.txt ".venv\installed.txt" >nul
 )
 if not exist ".env" (
   copy ".env.example" ".env" >nul
@@ -21,7 +21,7 @@ if not exist ".env" (
   notepad ".env"
 )
 start "" /b cmd /c "timeout /t 6 /nobreak >nul & start http://localhost:8000"
-echo Keep this window open during calls. Press Ctrl+C to stop.
+echo Keep this window open while you use the platform. Press Ctrl+C to stop.
 ".venv\Scripts\python.exe" run.py
 goto stop
 

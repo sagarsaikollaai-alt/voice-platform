@@ -10,10 +10,20 @@ from livekit.agents import Agent, RunContext, ToolError, function_tool
 from .config import DAYS, AgentConfig
 from .store import BookingError, Store
 
-LANGUAGE_NAMES = {"en": "English", "ar": "Arabic", "hi": "Hindi", "ur": "Urdu", "te": "Telugu"}
+# Languages the voice model (eleven_flash_v2_5) can speak.
+VOICE_LANGUAGES = {
+    "ar": "Arabic", "bg": "Bulgarian", "cs": "Czech", "da": "Danish", "de": "German", "el": "Greek",
+    "en": "English", "es": "Spanish", "fi": "Finnish", "fil": "Filipino", "fr": "French", "hi": "Hindi",
+    "hr": "Croatian", "hu": "Hungarian", "id": "Indonesian", "it": "Italian", "ja": "Japanese", "ko": "Korean",
+    "ms": "Malay", "nl": "Dutch", "no": "Norwegian", "pl": "Polish", "pt": "Portuguese", "ro": "Romanian",
+    "ru": "Russian", "sk": "Slovak", "sv": "Swedish", "ta": "Tamil", "tr": "Turkish", "uk": "Ukrainian",
+    "vi": "Vietnamese", "zh": "Chinese",
+}  # fmt: skip
+# The rest work in WhatsApp chats only.
+LANGUAGE_NAMES = {**VOICE_LANGUAGES, "te": "Telugu", "ur": "Urdu", "mr": "Marathi", "kn": "Kannada", "ml": "Malayalam", "bn": "Bengali"}
 
 
-def build_instructions(cfg: AgentConfig, now: datetime) -> str:
+def build_instructions(cfg: AgentConfig, now: datetime, calling: dict | None = None) -> str:
     languages = [LANGUAGE_NAMES.get(c, c) for c in [cfg.language, *cfg.other_languages]]
     hours = "\n".join(
         f"- {day}: " + (f"{span[0]:%H:%M} to {span[1]:%H:%M}" if span else "closed")
@@ -30,6 +40,13 @@ def build_instructions(cfg: AgentConfig, now: datetime) -> str:
         f"- {d:%A} {d.day} {d:%B}: {d.isoformat()}"
         for d in (now.date() + timedelta(days=i) for i in range(14))
     )
+    outbound = "" if calling is None else f"""
+# This call
+You called {calling["name"] or "this person"} on {calling["phone"]}, who showed interest in {cfg.business}. \
+Don't ask for their phone number. Check it's a good time, find out what they need, answer questions and \
+offer to book. If they ask not to be contacted, use stop_contact. If they're busy or not interested, or \
+you reach voicemail, use end_call.
+"""
     return f"""\
 You are {cfg.agent_name}, the AI receptionist for {cfg.business}, a {cfg.business_type}. \
 You are on a live phone call. Everything you write is spoken aloud.
@@ -80,7 +97,16 @@ with take_message.
 
 # Rules from the business
 {rules}
-"""
+{outbound}"""
+
+
+@function_tool(name="stop_contact")
+async def _stop_contact(context: RunContext) -> str:
+    """Use when the person asks not to be called or messaged again. They won't be contacted by any channel."""
+    from hub import flow
+
+    flow.stop_contact(context.session.current_agent.call_id)
+    return "Done. Apologise briefly, then use end_call."
 
 
 class Receptionist(Agent):
@@ -91,14 +117,21 @@ class Receptionist(Agent):
         call_id: str,
         notify: Callable[[dict], Awaitable[None]] | None = None,
         now: Callable[[], datetime] | None = None,
+        calling: dict | None = None,  # name and phone, when we started the call
     ):
         self.cfg, self.store, self.call_id = cfg, store, call_id
         self._now = now or (lambda: datetime.now(cfg.tz))
         self._notify = notify
-        super().__init__(instructions=build_instructions(cfg, self._now()))
+        self._greeting = cfg.greeting
+        if calling is not None:
+            self._greeting = (
+                f"Hi{' ' + calling['name'] if calling['name'] else ''}, this is {cfg.agent_name}, the AI assistant from {cfg.business}. "
+                "You asked us to get in touch, and this call is transcribed. Is now a good time?"
+            )
+        super().__init__(instructions=build_instructions(cfg, self._now(), calling), tools=[_stop_contact] if calling else [])
 
     async def on_enter(self) -> None:
-        self.session.say(self.cfg.greeting)
+        self.session.say(self._greeting)
 
     def _service(self, name: str):
         service = self.cfg.service(name)

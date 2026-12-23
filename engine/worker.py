@@ -10,7 +10,10 @@ import time
 from datetime import datetime
 
 from dotenv import load_dotenv
+from livekit import api
 from livekit.agents import AgentServer, AgentSession, JobContext, cli, inference, room_io
+
+from hub import flow
 
 from .config import load_agent
 from .providers import build_providers
@@ -30,15 +33,49 @@ server = AgentServer(
 )
 
 
+async def dial(ctx: JobContext, job: dict) -> bool:
+    """Ring a customer's phone. False if nobody answers."""
+    await ctx.connect()
+    try:
+        await ctx.api.sip.create_sip_participant(
+            api.CreateSIPParticipantRequest(
+                sip_trunk_id=job["trunk"], sip_call_to=job["phone"], room_name=ctx.room.name,
+                participant_identity="caller", participant_name=job["name"], wait_until_answered=True,
+            )
+        )  # fmt: skip
+        return True
+    except Exception as e:
+        logger.info("the call wasn't answered: %s", e)
+        return False
+
+
 @server.rtc_session(agent_name=AGENT_NAME)
 async def handle_call(ctx: JobContext) -> None:
-    cfg = load_agent(json.loads(ctx.job.metadata)["agent_id"])
+    job = json.loads(ctx.job.metadata)
+    if job.get("inbound"):
+        await ctx.connect()
+        caller = await ctx.wait_for_participant()
+        attributes = caller.attributes
+        found = flow.answer(ctx.room.name, attributes.get("sip.trunkPhoneNumber", ""), attributes.get("sip.phoneNumber", ""))
+        if not found:
+            await ctx.delete_room()
+            return
+        account_id, job["minutes"], job["caller"] = found
+        job["agent_id"] = f"acct-{account_id}"
+    cfg = load_agent(job["agent_id"])
     store = Store()
     call_id = ctx.room.name
     started_at, clock = datetime.now(cfg.tz), time.monotonic()
     turns: list[dict] = []
     tasks: set[asyncio.Task] = set()
     ended_by = "caller"
+
+    if job.get("phone") and not await dial(ctx, job):
+        store.save_call(call_id, cfg.id, started_at, 0, "no answer", [])
+        flow.call_finished(call_id, 0, "No answer")
+        ctx.shutdown()
+        return
+    clock = time.monotonic()  # ringing isn't charged
 
     session = AgentSession(
         **build_providers(cfg),
@@ -113,7 +150,7 @@ async def handle_call(ctx: JobContext) -> None:
             background(notify({"type": "error", "text": "A voice or AI service failed. See the worker log."}))
 
     async def _time_limit() -> None:
-        await asyncio.sleep(cfg.max_call_minutes * 60)
+        await asyncio.sleep(min(cfg.max_call_minutes, job.get("minutes", 60)) * 60)
         await session.say("I'm sorry, we've reached the time limit for this call. Goodbye!")
         hang_up("time limit")
 
@@ -126,11 +163,15 @@ async def handle_call(ctx: JobContext) -> None:
     async def _finish() -> None:
         for task in list(tasks):
             task.cancel()
-        store.save_call(call_id, cfg.id, started_at, time.monotonic() - clock, ended_by, turns)
+        seconds = time.monotonic() - clock
+        store.save_call(call_id, cfg.id, started_at, seconds, ended_by, turns)
+        # Don't charge for a call where our voice never worked.
+        spoke = any(t["role"] == "assistant" for t in turns)
+        flow.call_finished(call_id, seconds if spoke else 0, f"Call ended by {ended_by}")
 
     ctx.add_shutdown_callback(_finish)
     await session.start(
-        agent=Receptionist(cfg, store, call_id, notify),
+        agent=Receptionist(cfg, store, call_id, notify, calling=job if job.get("phone") else None),
         room=ctx.room,
         room_options=room_io.RoomOptions(delete_room_on_close=True),
         record=False,
