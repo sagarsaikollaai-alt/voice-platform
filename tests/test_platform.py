@@ -714,3 +714,38 @@ async def test_a_chat_the_ai_cannot_answer_goes_to_staff(owner, monkeypatch):
         db.execute("UPDATE jobs SET run_at = 0")
     await work()
     assert leads.get(1, 1)["needs_staff"] == 1 and money.balance(1) == 10000
+
+
+# Hosting
+
+
+def test_online_the_first_visitor_cannot_take_the_platform(monkeypatch):
+    monkeypatch.delenv("SIGNUPS")
+    monkeypatch.setenv("PUBLIC_URL", "http://testserver")
+    body = {"email": "a@example.com", "password": "long enough", "business": "Mine"}
+    client = TestClient(server.app)
+    assert client.post("/api/signup", json=body).status_code == 400
+    assert client.post("/api/signup", json={**body, "invite": accounts.invite("Mine", "IN")}).status_code == 200
+    assert client.get("/api/owner").status_code == 200
+
+
+def test_backup_can_be_opened_and_old_ones_go(owner, tmp_path):
+    import sqlite3
+    import subprocess
+    import sys
+
+    data, backups = tmp_path / "data", tmp_path / "backups"
+    data.mkdir()
+    backups.mkdir()
+    (data / "platform.db").write_bytes(b"")
+    with sqlite3.connect(tmp_path / "t.db") as source, sqlite3.connect(data / "platform.db") as copy:
+        source.backup(copy)
+    (data / "secret.key").write_text("k")
+    for day in range(1, 21):
+        (backups / f"2020-01-{day:02}").mkdir()
+    subprocess.run([sys.executable, "deploy/backup.py", data, backups], check=True)
+    kept = sorted(p.name for p in backups.iterdir())
+    assert len(kept) == 14 and kept[0] == "2020-01-08"
+    with sqlite3.connect(backups / kept[-1] / "platform.db") as db:
+        assert db.execute("SELECT email FROM users").fetchone() == ("owner@example.com",)
+    assert (backups / kept[-1] / "secret.key").read_text() == "k"

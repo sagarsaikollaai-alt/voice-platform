@@ -26,6 +26,27 @@ cp .env.example .env
 **The first account you create owns the platform.** Create yours at `/app#signup`. Clients then
 join with a link from **Owner → Invite a client**; nobody can sign up without one.
 
+## Put it online
+
+You need an Ubuntu 24.04 server (2 processors and 4 GB of memory is a sensible start) and an
+address such as `app.example.com` whose DNS **A record** holds the server's IP address. Then, on
+the server:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/sagarsaikollaai-alt/voice-platform/main/deploy/setup.sh
+```
+
+```bash
+sudo bash setup.sh app.example.com
+```
+
+The setup asks for your keys, turns on HTTPS, and prints a private link that creates your owner
+account. Run the second command again to update or to add keys you skipped. To change a key, edit
+`/opt/voice-platform/.env` and run `sudo systemctl restart voice-platform`. Both end calls in progress, so choose a quiet time.
+
+The database is copied every day to `/var/backups/voice-platform` and kept for 14 days. That
+folder is on the same server, so also turn on your hosting company's own backups.
+
 ## Two addresses
 
 | Address | Who it is for | What it shows |

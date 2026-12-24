@@ -115,8 +115,11 @@ def _slow_down(key: str, limit: int) -> None:
 
 
 def signups_open() -> bool:
-    """Clients join by invitation. The first account, the owner's, needs none."""
-    return os.environ.get("SIGNUPS") == "open" or accounts.owner_account() is None
+    """Clients join by invitation. On your own computer the first account, the owner's, needs none.
+
+    Online it does, or the first stranger to find the address would own the platform.
+    """
+    return os.environ.get("SIGNUPS") == "open" or (not os.environ.get("PUBLIC_URL") and accounts.owner_account() is None)
 
 
 @app.get("/api/invite/{token}")
